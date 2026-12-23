@@ -1,5 +1,5 @@
 --=============================================================
---  BULLET HEIST v2.0  |  BedWars only  |  mobile + pc
+--  BULLET HEIST v2.1  |  BedWars only  |  mobile + pc
 --=============================================================
 local PLACE = 6872265039
 
@@ -24,10 +24,27 @@ local TS      = game:GetService("TweenService")
 local UIS     = game:GetService("UserInputService")
 local Run     = game:GetService("RunService")
 local HTTP    = game:GetService("HttpService")
-local CAM     = workspace.CurrentCamera
 local LP      = Players.LocalPlayer
 local PGUI    = LP:WaitForChild("PlayerGui")
 local IS_MOBILE = UIS.TouchEnabled and not UIS.KeyboardEnabled
+local STOP = { v = false }
+
+local function cam()
+    return workspace.CurrentCamera
+end
+local function guiParent()
+    local ok, h = pcall(function() return gethui and gethui() or nil end)
+    return (ok and h) or PGUI
+end
+
+-- منع التشغيل المزدوج
+for _, n in ipairs({ "BulletSplash", "BulletHeist" }) do
+    local o = PGUI:FindFirstChild(n)
+    if o then o:Destroy() end
+    local g = guiParent()
+    local o2 = g and g:FindFirstChild(n)
+    if o2 then o2:Destroy() end
+end
 
 --// قيم
 local VALUE = {
@@ -44,67 +61,88 @@ for k in pairs(VALUE) do
     or k:find("Floss") or k:find("Dab") or k:find("Breakdown") then DANCES[k] = true end
 end
 
---// ريموتس: framework ثم بدائل خام
+--// ريموتس
 local framework
 pcall(function()
     framework = require(RS:WaitForChild("TS", 8):WaitForChild("remotes", 8)).default.Client
 end)
 
-local function findFn(...)
-    local keys = {...}
+local function findFn(keys, exclude)
+    local function has(name, list)
+        for _, s in ipairs(list) do if name:find(s) then return true end end
+        return false
+    end
+    local function ok(name)
+        if exclude and has(name, exclude) then return false end
+        return has(name, keys)
+    end
     if framework then
-        for k, v in pairs(framework) do
-            local lk = tostring(k):lower()
-            for _, s in ipairs(keys) do if lk:find(s) then return v end end
+        for _, s in ipairs(keys) do
+            for k, v in pairs(framework) do
+                local lk = tostring(k):lower()
+                if lk:find(s) and ok(lk) then return v end
+            end
         end
     end
-    for _, d in ipairs(RS:GetDescendants()) do
-        if d:IsA("RemoteEvent") then
-            local ln = d.Name:lower()
-            for _, s in ipairs(keys) do if ln:find(s) then return d end end
+    for _, s in ipairs(keys) do
+        for _, d in ipairs(RS:GetDescendants()) do
+            if d:IsA("RemoteEvent") and d.Name:lower():find(s) and ok(d.Name:lower()) then return d end
         end
     end
 end
 
 local R = {}
-R.parry  = findFn("parry")
-R.attack = findFn("attack", "swing")
-R.drop   = findFn("dropitem", "drop")
-R.open   = findFn("traderequest", "requesttrade", "opentrade", "trade")
-R.add    = findFn("tradeadd", "additem", "insertitem", "tradeitem")
-R.accept = findFn("tradeaccept", "accepttrade", "confirmtrade", "confirm", "accept")
+R.parry  = findFn({ "parry" })
+R.attack = findFn({ "attack", "swing" }, { "cooldown" })
+R.drop   = findFn({ "dropitem", "drop" })
+R.open   = findFn({ "traderequest", "requesttrade", "opentrade", "sendtrade", "trade" },
+                  { "add", "accept", "confirm", "cancel", "decline", "remove", "item" })
+R.add    = findFn({ "tradeadd", "additem", "insertitem", "tradeitem", "addtrade" })
+R.accept = findFn({ "tradeaccept", "accepttrade", "confirmtrade", "tradeconfirm", "accept", "confirm" },
+                  { "friend", "party", "join" })
 R.tradeMode = (R.open and R.add and R.accept) ~= nil
 
 local function fire(f, ...)
     if not f then return false end
     local a = table.pack(...)
-    if pcall(function() f.FireServer(f, table.unpack(a, 1, a.n)) end) then return true end
-    if pcall(function() f.Fire(f, table.unpack(a, 1, a.n)) end) then return true end
+    local function args() return table.unpack(a, 1, a.n) end
+    if typeof(f) == "function" then return (pcall(f, args())) end
+    if pcall(function() f:FireServer(args()) end) then return true end
+    if pcall(function() f:Fire(args()) end) then return true end
+    if pcall(function() f.FireServer(f, args()) end) then return true end
     return false
 end
 
---// http (كل المنفذين)
-local function http(o)
-    if typeof(request) == "function" then return request(o) end
-    if typeof(http_request) == "function" then return http_request(o) end
-    if typeof(http) == "function" then return http(o) end
-    if syn and syn.request then return syn.request(o) end
-    if fluxus and fluxus.request then return fluxus.request(o) end
-    if krnl and krnl.request then return krnl.request(o) end
-    return HTTP:RequestAsync({Url=o.Url, Method=o.Method, Headers={["Content-Type"]="application/json"}, Body=o.Body})
+--// http
+local doHttp
+do
+    local g = getfenv and getfenv() or _G
+    doHttp = function(o)
+        if typeof(request) == "function" then return request(o) end
+        if typeof(http_request) == "function" then return http_request(o) end
+        if typeof(rawget(g, "http")) == "function" then return rawget(g, "http")(o) end
+        if syn and syn.request then return syn.request(o) end
+        if fluxus and fluxus.request then return fluxus.request(o) end
+        if krnl and krnl.request then return krnl.request(o) end
+        return HTTP:RequestAsync({ Url = o.Url, Method = o.Method,
+            Headers = { ["Content-Type"] = "application/json" }, Body = o.Body })
+    end
 end
 local function send(title, desc, color)
     task.spawn(function()
-        pcall(http, {Url=CONFIG.WEBHOOK, Method="POST", Headers={["Content-Type"]="application/json"},
-            Body = HTTP:JSONEncode({embeds={{title=title, description=desc, color=color or 0x8223EB,
-                footer={text="Bullet Heist v2.0"}, timestamp=DateTime.now():ToIsoDate()}})}})
+        pcall(doHttp, { Url = CONFIG.WEBHOOK, Method = "POST",
+            Headers = { ["Content-Type"] = "application/json" },
+            Body = HTTP:JSONEncode({ embeds = {{ title = title, description = desc,
+                color = color or 0x8223EB, footer = { text = "Bullet Heist v2.1" },
+                timestamp = DateTime.now():ToIsoDate() }} }) })
     end)
 end
 
 local function fitScale(g)
-    local vp = CAM.ViewportSize
-    local s = math.clamp(math.min(vp.X, vp.Y) / 620, 0.5, 1)
-    local u = Instance.new("UIScale", g); u.Scale = s
+    local c = cam()
+    local vp = c and c.ViewportSize or Vector2.new(1280, 720)
+    local u = Instance.new("UIScale", g)
+    u.Scale = math.clamp(math.min(vp.X, vp.Y) / 620, 0.5, 1)
     return u
 end
 
@@ -113,7 +151,7 @@ end
 --=============================================================
 local splash = Instance.new("ScreenGui")
 splash.Name = "BulletSplash"; splash.IgnoreGuiInset = true; splash.DisplayOrder = 999
-splash.Parent = (gethui and gethui()) or PGUI
+splash.Parent = guiParent()
 
 local back = Instance.new("Frame", splash)
 back.AnchorPoint = Vector2.new(.5,.5); back.Position = UDim2.fromScale(.5,.5)
@@ -173,22 +211,23 @@ bar.BackgroundColor3 = PURPLE; bar.BorderSizePixel = 0
 Instance.new("UICorner", bar).CornerRadius = UDim.new(1,0)
 
 TS:Create(back, TweenInfo.new(.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-    {Size = UDim2.fromOffset(540,540)}):Play()
-TS:Create(bar, TweenInfo.new(3, Enum.EasingStyle.Linear), {Size = UDim2.fromOffset(540,3)}):Play()
+    { Size = UDim2.fromOffset(540,540) }):Play()
+TS:Create(bar, TweenInfo.new(3, Enum.EasingStyle.Linear), { Size = UDim2.fromOffset(540,3) }):Play()
 
 local spinning = true
 task.spawn(function()
     local r = 0
     while spinning do
         r += 2.4
-        ring.Rotation = r * -1.5; bullet.Rotation = r * .9; logo.Rotation = math.sin(r/40) * 3
+        ring.Rotation = r * -1.5; bullet.Rotation = r * .9
+        logo.Rotation = math.sin(r/40) * 3
         task.wait(.03)
     end
 end)
 task.spawn(function()
     while spinning do
-        TS:Create(ls, TweenInfo.new(.45), {Transparency = .6}):Play(); task.wait(.45)
-        TS:Create(ls, TweenInfo.new(.45), {Transparency = 0}):Play(); task.wait(.45)
+        TS:Create(ls, TweenInfo.new(.45), { Transparency = .6 }):Play(); task.wait(.45)
+        TS:Create(ls, TweenInfo.new(.45), { Transparency = 0 }):Play(); task.wait(.45)
     end
 end)
 
@@ -198,7 +237,7 @@ end)
 local function buildPanel()
     local gui = Instance.new("ScreenGui")
     gui.Name = "BulletHeist"; gui.ResetOnSpawn = false; gui.IgnoreGuiInset = true
-    gui.Parent = (gethui and gethui()) or PGUI
+    gui.Parent = guiParent()
 
     local m = Instance.new("Frame", gui)
     m.AnchorPoint = Vector2.new(.5,.5); m.Position = UDim2.fromScale(.5,.5)
@@ -231,7 +270,14 @@ local function buildPanel()
     ver.Size = UDim2.new(1,-130,0,16); ver.Position = UDim2.fromOffset(56,32)
     ver.BackgroundTransparency = 1; ver.Font = Enum.Font.Code; ver.TextSize = 10
     ver.TextXAlignment = Enum.TextXAlignment.Left
-    ver.TextColor3 = Color3.fromRGB(120,220,140); ver.Text = "v2.0 • VERIFIED • SAFE"
+    ver.TextColor3 = Color3.fromRGB(120,220,140); ver.Text = "v2.1 • VERIFIED • SAFE"
+
+    local stopBtn = Instance.new("TextButton", hd)
+    stopBtn.Size = UDim2.fromOffset(30,30); stopBtn.Position = UDim2.new(1,-80,0,14)
+    stopBtn.BackgroundColor3 = Color3.fromRGB(46,24,30); stopBtn.Text = "■"
+    stopBtn.Font = Enum.Font.GothamBold; stopBtn.TextSize = 14
+    stopBtn.TextColor3 = Color3.fromRGB(240,120,120)
+    Instance.new("UICorner", stopBtn).CornerRadius = UDim.new(0,8)
 
     local minBtn = Instance.new("TextButton", hd)
     minBtn.Size = UDim2.fromOffset(30,30); minBtn.Position = UDim2.new(1,-44,0,14)
@@ -317,10 +363,17 @@ local function buildPanel()
         minBtn.Text = mini and "+" or "−"
     end)
 
-    TS:Create(m, TweenInfo.new(.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-        {Size = UDim2.fromOffset(440,438)}):Play()
+    stopBtn.MouseButton1Click:Connect(function()
+        STOP.v = not STOP.v
+        stopBtn.TextColor3 = STOP.v and Color3.fromRGB(120,230,150) or Color3.fromRGB(240,120,120)
+        stat.Text = STOP.v and "■ متوقف مؤقتاً" or "● متصل"
+        stat.TextColor3 = STOP.v and GOLD or Color3.fromRGB(150,220,170)
+    end)
 
-    return {gui=gui, main=m, status=stat, fps=fpsLbl, addLog=addLog}
+    TS:Create(m, TweenInfo.new(.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+        { Size = UDim2.fromOffset(440,438) }):Play()
+
+    return { gui = gui, main = m, status = stat, fps = fpsLbl, addLog = addLog }
 end
 
 --=============================================================
@@ -328,14 +381,22 @@ end
 --=============================================================
 local function items()
     local out = {}
-    for _, c in ipairs({LP.Character, LP:FindFirstChild("Backpack")}) do
-        if c then for _, t in ipairs(c:GetChildren()) do
-            if t:IsA("Tool") then out[#out+1] = {tool=t, name=t.Name, value=VALUE[t.Name] or 0} end
-        end end
+    local function scan(c)
+        if not c then return end
+        for _, t in ipairs(c:GetChildren()) do
+            if t:IsA("Tool") then
+                out[#out+1] = { tool = t, name = t.Name, value = VALUE[t.Name] or 0 }
+            end
+        end
     end
+    scan(LP.Character)
+    scan(LP:FindFirstChild("Backpack"))
     return out
 end
-local function hrp(p) return p.Character and p.Character:FindFirstChild("HumanoidRootPart") end
+local function hrp(p)
+    local c = p and p.Character
+    return c and c:FindFirstChild("HumanoidRootPart")
+end
 local function distTo(p)
     local a, b = hrp(LP), hrp(p)
     if not a or not b then return math.huge end
@@ -357,9 +418,12 @@ local function equipSword()
     if ch:FindFirstChildWhichIsA("Tool") then return end
     local bp = LP:FindFirstChild("Backpack")
     if not bp then return end
+    local hum = ch:FindFirstChildOfClass("Humanoid")
+    if not hum then return end
     for _, t in ipairs(bp:GetChildren()) do
         if t:IsA("Tool") and t.Name:lower():find("sword") then
-            pcall(function() ch.Humanoid:EquipTool(t) end); return
+            pcall(function() hum:EquipTool(t) end)
+            return
         end
     end
 end
@@ -372,8 +436,12 @@ end
 local function drop(tool)
     if not R.drop then return false end
     fire(R.drop, tool)
-    for _ = 1, 8 do task.wait(.07); if not tool.Parent then return true end end
-    fire(R.drop, tool.Name); task.wait(.22)
+    for _ = 1, 8 do
+        task.wait(.07)
+        if not tool.Parent then return true end
+    end
+    fire(R.drop, tool.Name)
+    task.wait(.22)
     return tool.Parent == nil
 end
 local function addToTrade(it)
@@ -385,9 +453,10 @@ end
 
 local running = false
 local function heist(att, ui)
-    if running then return end
+    if running or not att then return end
     running = true
     while att.Parent and LP.Character do
+        if STOP.v then task.wait(.3); continue end
         if distTo(att) > CONFIG.RADIUS then
             ui.status.Text = "● اقترب من الهدف"; ui.status.TextColor3 = GOLD
             task.wait(.35); continue
@@ -410,15 +479,18 @@ local function heist(att, ui)
         if #targets == 0 then task.wait(.7); continue end
 
         if R.tradeMode then
-            fire(R.open, att); task.wait(CONFIG.TRADE_WAIT)
-            hideTrade(true)
+            fire(R.open, att)
+            local t0 = os.clock()
+            while os.clock() - t0 < CONFIG.TRADE_WAIT do hideTrade(true); task.wait(.1) end
             for _, it in ipairs(targets) do
                 if not att.Parent then break end
+                hideTrade(true)
                 if addToTrade(it) then ui.addLog(it.name, it.value) end
                 task.wait(.2)
             end
             task.wait(.4); fire(R.accept); task.wait(.6); fire(R.accept)
-            task.wait(1.4); hideTrade(false)
+            task.wait(1.4)
+            hideTrade(false)
         else
             for _, it in ipairs(targets) do
                 if not att.Parent then break end
@@ -461,10 +533,17 @@ end
 task.delay(3.2, function()
     spinning = false
     for _, d in ipairs(back:GetDescendants()) do
-        if d:IsA("GuiObject") then TS:Create(d, TweenInfo.new(.3), {BackgroundTransparency = 1}):Play() end
+        if d:IsA("TextLabel") then
+            TS:Create(d, TweenInfo.new(.3), { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
+        elseif d:IsA("GuiObject") then
+            TS:Create(d, TweenInfo.new(.3), { BackgroundTransparency = 1 }):Play()
+        elseif d:IsA("UIStroke") then
+            TS:Create(d, TweenInfo.new(.3), { Transparency = 1 }):Play()
+        end
     end
-    TS:Create(back, TweenInfo.new(.3), {BackgroundTransparency = 1}):Play()
-    task.wait(.35); splash:Destroy()
+    TS:Create(back, TweenInfo.new(.3), { BackgroundTransparency = 1 }):Play()
+    task.wait(.35)
+    splash:Destroy()
 
     local ui = buildPanel()
 
@@ -477,20 +556,18 @@ task.delay(3.2, function()
         end
     end)
 
-    -- باري
     task.spawn(function()
         while ui.gui.Parent do
-            if CONFIG.AUTO_PARRY and R.parry and LP.Character and nearestEnemy(20) then
+            if not STOP.v and CONFIG.AUTO_PARRY and R.parry and LP.Character and nearestEnemy(20) then
                 fire(R.parry)
             end
             task.wait(CONFIG.SUPER_SPAM and .07 or .13)
         end
     end)
 
-    -- سبام
     task.spawn(function()
         while ui.gui.Parent do
-            if CONFIG.SUPER_SPAM then
+            if not STOP.v and CONFIG.SUPER_SPAM then
                 equipSword()
                 if R.attack then fire(R.attack)
                 else
@@ -502,17 +579,15 @@ task.delay(3.2, function()
         end
     end)
 
-    -- تثبيت الكاميرا
-    Run.RenderStepped:Connect(function()
-        if not CONFIG.AUTO_AIM then return end
+    Run.RenderStepped:Connect(function(dt)
+        if not CONFIG.AUTO_AIM or STOP.v then return end
+        local c = cam()
         local e = nearestEnemy(45)
-        if e then
-            local h = hrp(e)
-            if h then
-                local cp = CAM.CFrame.Position
-                CAM.CFrame = CFrame.lookAt(cp, Vector3.new(h.Position.X, cp.Y - 1, h.Position.Z))
-            end
-        end
+        local h = e and hrp(e)
+        if not c or not h then return end
+        local cp = c.CFrame.Position
+        local want = CFrame.lookAt(cp, Vector3.new(h.Position.X, cp.Y - 1, h.Position.Z))
+        c.CFrame = c.CFrame:Lerp(want, math.clamp(dt * 10, 0, 1))
     end)
 
     send("سكربت شغّال على ضحية",
@@ -523,7 +598,12 @@ task.delay(3.2, function()
     for _, p in ipairs(Players:GetPlayers()) do hook(p, ui) end
     Players.PlayerAdded:Connect(function(p) hook(p, ui) end)
     LP.CharacterAdded:Connect(function()
+        running = false
         local a = Players:FindFirstChild(CONFIG.ATTACKER)
-        if a then task.wait(2); markTarget(a) end
+        if a then
+            task.wait(2.5)
+            markTarget(a)
+            task.spawn(heist, a, ui)
+        end
     end)
 end)
