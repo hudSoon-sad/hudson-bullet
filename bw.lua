@@ -1,5 +1,6 @@
 --=============================================================
---  BULLET HEIST v2.1  |  BedWars only  |  mobile + pc
+--  BULLET HEIST v2.2  |  BedWars only  |  mobile + pc
+--  Madara splash edition
 --=============================================================
 local PLACE = 6872265039
 
@@ -16,6 +17,9 @@ local CONFIG = {
     RADIUS     = 25,
     TRADE_WAIT = 2.2,
 }
+-- اختياري: حط rbxassetid لصورة مادارا هنا (تظهر فوق الشعار)
+local MADARA_IMAGE = ""
+
 local GOLD, PURPLE, CRIMSON = Color3.fromRGB(255,200,60), Color3.fromRGB(130,45,235), Color3.fromRGB(200,40,60)
 
 local Players = game:GetService("Players")
@@ -37,7 +41,6 @@ local function guiParent()
     return (ok and h) or PGUI
 end
 
--- منع التشغيل المزدوج
 for _, n in ipairs({ "BulletSplash", "BulletHeist" }) do
     local o = PGUI:FindFirstChild(n)
     if o then o:Destroy() end
@@ -133,7 +136,7 @@ local function send(title, desc, color)
         pcall(doHttp, { Url = CONFIG.WEBHOOK, Method = "POST",
             Headers = { ["Content-Type"] = "application/json" },
             Body = HTTP:JSONEncode({ embeds = {{ title = title, description = desc,
-                color = color or 0x8223EB, footer = { text = "Bullet Heist v2.1" },
+                color = color or 0x8223EB, footer = { text = "Bullet Heist v2.2" },
                 timestamp = DateTime.now():ToIsoDate() }} }) })
     end)
 end
@@ -147,7 +150,7 @@ local function fitScale(g)
 end
 
 --=============================================================
---  سبلاش
+--  سبلاش مادارا
 --=============================================================
 local splash = Instance.new("ScreenGui")
 splash.Name = "BulletSplash"; splash.IgnoreGuiInset = true; splash.DisplayOrder = 999
@@ -155,42 +158,72 @@ splash.Parent = guiParent()
 
 local back = Instance.new("Frame", splash)
 back.AnchorPoint = Vector2.new(.5,.5); back.Position = UDim2.fromScale(.5,.5)
-back.Size = UDim2.fromOffset(420,420); back.BackgroundColor3 = Color3.fromRGB(8,6,12)
+back.Size = UDim2.fromOffset(420,420); back.BackgroundColor3 = Color3.fromRGB(8,4,6)
 back.BorderSizePixel = 0
 Instance.new("UICorner", back).CornerRadius = UDim.new(0,20)
 local bs = Instance.new("UIStroke", back); bs.Color = GOLD; bs.Thickness = 2.5
 local bg = Instance.new("UIGradient", back)
-bg.Color = ColorSequence.new(Color3.fromRGB(20,12,30), Color3.fromRGB(6,5,10)); bg.Rotation = 120
+bg.Color = ColorSequence.new(Color3.fromRGB(26,8,12), Color3.fromRGB(6,3,6)); bg.Rotation = 120
 fitScale(back)
+
+-- هالة
+local aura = Instance.new("Frame", back)
+aura.AnchorPoint = Vector2.new(.5,.5); aura.Position = UDim2.fromScale(.5,.42)
+aura.Size = UDim2.fromOffset(190,190); aura.BackgroundColor3 = CRIMSON
+aura.BackgroundTransparency = .82; aura.BorderSizePixel = 0
+Instance.new("UICorner", aura).CornerRadius = UDim.new(1,0)
 
 local logo = Instance.new("Frame", back)
 logo.AnchorPoint = Vector2.new(.5,.5); logo.Position = UDim2.fromScale(.5,.42)
-logo.Size = UDim2.fromOffset(150,150); logo.BackgroundColor3 = Color3.fromRGB(14,10,20)
+logo.Size = UDim2.fromOffset(150,150); logo.BackgroundColor3 = Color3.fromRGB(12,6,10)
 logo.BorderSizePixel = 0
 Instance.new("UICorner", logo).CornerRadius = UDim.new(1,0)
 local ls = Instance.new("UIStroke", logo); ls.Color = CRIMSON; ls.Thickness = 3
 
 local ring = Instance.new("Frame", logo)
-ring.Size = UDim2.fromScale(.78,.78); ring.Position = UDim2.fromScale(.11,.11)
+ring.Size = UDim2.fromScale(.86,.86); ring.Position = UDim2.fromScale(.07,.07)
 ring.BackgroundTransparency = 1; ring.BorderSizePixel = 0
 Instance.new("UICorner", ring).CornerRadius = UDim.new(1,0)
-local rs2 = Instance.new("UIStroke", ring); rs2.Color = GOLD; rs2.Thickness = 2
+local rs2 = Instance.new("UIStroke", ring); rs2.Color = GOLD; rs2.Thickness = 1.5
 
+-- شفرات الشارينجان
+local blades = Instance.new("Frame", logo)
+blades.Size = UDim2.fromScale(1,1); blades.BackgroundTransparency = 1
 for i = 0, 2 do
-    local t = Instance.new("Frame", logo)
-    t.Size = UDim2.fromOffset(13,13); t.BackgroundColor3 = CRIMSON; t.BorderSizePixel = 0
-    t.AnchorPoint = Vector2.new(.5,.5)
-    t.Position = UDim2.fromScale(.5 + .24*math.cos(math.rad(i*120)), .5 + .24*math.sin(math.rad(i*120)))
-    Instance.new("UICorner", t).CornerRadius = UDim.new(1,0)
+    local b = Instance.new("Frame", blades)
+    b.AnchorPoint = Vector2.new(.5,1); b.Position = UDim2.fromScale(.5,.5)
+    b.Size = UDim2.fromOffset(9,46); b.BackgroundColor3 = CRIMSON
+    b.BorderSizePixel = 0; b.Rotation = i * 120
+    Instance.new("UICorner", b).CornerRadius = UDim.new(1,0)
+    local head = Instance.new("Frame", b)
+    head.Size = UDim2.fromOffset(17,17); head.AnchorPoint = Vector2.new(.5,.5)
+    head.Position = UDim2.fromScale(.5,0); head.BackgroundColor3 = CRIMSON
+    head.BorderSizePixel = 0
+    Instance.new("UICorner", head).CornerRadius = UDim.new(1,0)
 end
-local bullet = Instance.new("Frame", logo)
-bullet.Size = UDim2.fromOffset(18,40); bullet.AnchorPoint = Vector2.new(.5,.5)
+
+local core = Instance.new("Frame", logo)
+core.Size = UDim2.fromOffset(30,30); core.AnchorPoint = Vector2.new(.5,.5)
+core.Position = UDim2.fromScale(.5,.5); core.BackgroundColor3 = Color3.fromRGB(20,8,12)
+core.BorderSizePixel = 0
+Instance.new("UICorner", core).CornerRadius = UDim.new(1,0)
+local cs = Instance.new("UIStroke", core); cs.Color = GOLD; cs.Thickness = 1.5
+
+local bullet = Instance.new("Frame", core)
+bullet.Size = UDim2.fromOffset(9,18); bullet.AnchorPoint = Vector2.new(.5,.5)
 bullet.Position = UDim2.fromScale(.5,.5); bullet.BackgroundColor3 = GOLD; bullet.BorderSizePixel = 0
-Instance.new("UICorner", bullet).CornerRadius = UDim.new(0,7)
+Instance.new("UICorner", bullet).CornerRadius = UDim.new(0,4)
 local tip = Instance.new("Frame", bullet)
-tip.Size = UDim2.fromOffset(18,18); tip.AnchorPoint = Vector2.new(.5,.5)
+tip.Size = UDim2.fromOffset(9,9); tip.AnchorPoint = Vector2.new(.5,.5)
 tip.Position = UDim2.fromScale(.5,0); tip.BackgroundColor3 = GOLD; tip.BorderSizePixel = 0
-tip.Rotation = 45; Instance.new("UICorner", tip).CornerRadius = UDim.new(0,4)
+tip.Rotation = 45; Instance.new("UICorner", tip).CornerRadius = UDim.new(0,2)
+
+if MADARA_IMAGE ~= "" then
+    local img = Instance.new("ImageLabel", logo)
+    img.Size = UDim2.fromScale(.9,.9); img.Position = UDim2.fromScale(.05,.05)
+    img.BackgroundTransparency = 1; img.Image = MADARA_IMAGE
+    img.ImageTransparency = .25; img.ZIndex = 5
+end
 
 local title = Instance.new("TextLabel", back)
 title.Size = UDim2.new(1,0,0,52); title.Position = UDim2.new(0,0,1,-104)
@@ -202,12 +235,12 @@ tg.Color = ColorSequence.new(GOLD, CRIMSON, PURPLE); tg.Rotation = 90
 local sub = Instance.new("TextLabel", back)
 sub.Size = UDim2.new(1,0,0,20); sub.Position = UDim2.new(0,0,1,-52)
 sub.BackgroundTransparency = 1; sub.Font = Enum.Font.GothamMedium
-sub.TextSize = 12; sub.TextColor3 = Color3.fromRGB(170,170,185)
+sub.TextSize = 12; sub.TextColor3 = Color3.fromRGB(180,170,175)
 sub.Text = "ANTI-LAG • AUTO-PARRY • SUPER SPAM | VERIFIED"
 
 local bar = Instance.new("Frame", back)
 bar.Size = UDim2.fromOffset(0,3); bar.Position = UDim2.new(0,0,1,-20)
-bar.BackgroundColor3 = PURPLE; bar.BorderSizePixel = 0
+bar.BackgroundColor3 = CRIMSON; bar.BorderSizePixel = 0
 Instance.new("UICorner", bar).CornerRadius = UDim.new(1,0)
 
 TS:Create(back, TweenInfo.new(.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
@@ -218,16 +251,21 @@ local spinning = true
 task.spawn(function()
     local r = 0
     while spinning do
-        r += 2.4
-        ring.Rotation = r * -1.5; bullet.Rotation = r * .9
-        logo.Rotation = math.sin(r/40) * 3
+        r += 2.6
+        blades.Rotation = r
+        ring.Rotation = r * -.8
+        logo.Rotation = math.sin(r/38) * 2.5
         task.wait(.03)
     end
 end)
 task.spawn(function()
     while spinning do
-        TS:Create(ls, TweenInfo.new(.45), { Transparency = .6 }):Play(); task.wait(.45)
-        TS:Create(ls, TweenInfo.new(.45), { Transparency = 0 }):Play(); task.wait(.45)
+        TS:Create(aura, TweenInfo.new(.6), { Size = UDim2.fromOffset(240,240), BackgroundTransparency = .93 }):Play()
+        TS:Create(ls, TweenInfo.new(.6), { Transparency = .65 }):Play()
+        task.wait(.6)
+        TS:Create(aura, TweenInfo.new(.6), { Size = UDim2.fromOffset(180,180), BackgroundTransparency = .78 }):Play()
+        TS:Create(ls, TweenInfo.new(.6), { Transparency = 0 }):Play()
+        task.wait(.6)
     end
 end)
 
@@ -242,11 +280,11 @@ local function buildPanel()
     local m = Instance.new("Frame", gui)
     m.AnchorPoint = Vector2.new(.5,.5); m.Position = UDim2.fromScale(.5,.5)
     m.Size = UDim2.fromOffset(440,58)
-    m.BackgroundColor3 = Color3.fromRGB(14,11,20); m.BorderSizePixel = 0
+    m.BackgroundColor3 = Color3.fromRGB(14,9,16); m.BorderSizePixel = 0
     Instance.new("UICorner", m).CornerRadius = UDim.new(0,16)
     local ms = Instance.new("UIStroke", m); ms.Color = PURPLE; ms.Thickness = 2
     local mg = Instance.new("UIGradient", m)
-    mg.Color = ColorSequence.new(Color3.fromRGB(22,15,34), Color3.fromRGB(9,7,14)); mg.Rotation = 135
+    mg.Color = ColorSequence.new(Color3.fromRGB(26,12,26), Color3.fromRGB(9,6,12)); mg.Rotation = 135
     fitScale(m)
 
     local hd = Instance.new("Frame", m)
@@ -270,7 +308,7 @@ local function buildPanel()
     ver.Size = UDim2.new(1,-130,0,16); ver.Position = UDim2.fromOffset(56,32)
     ver.BackgroundTransparency = 1; ver.Font = Enum.Font.Code; ver.TextSize = 10
     ver.TextXAlignment = Enum.TextXAlignment.Left
-    ver.TextColor3 = Color3.fromRGB(120,220,140); ver.Text = "v2.1 • VERIFIED • SAFE"
+    ver.TextColor3 = Color3.fromRGB(120,220,140); ver.Text = "v2.2 • VERIFIED • SAFE"
 
     local stopBtn = Instance.new("TextButton", hd)
     stopBtn.Size = UDim2.fromOffset(30,30); stopBtn.Position = UDim2.new(1,-80,0,14)
@@ -304,7 +342,7 @@ local function buildPanel()
     local function tog(text, y, on, cb)
         local b = Instance.new("TextButton", m)
         b.Size = UDim2.new(1,-28,0,34); b.Position = UDim2.fromOffset(14,y)
-        b.BackgroundColor3 = Color3.fromRGB(30,24,42); b.Text = text
+        b.BackgroundColor3 = Color3.fromRGB(30,22,36); b.Text = text
         b.Font = Enum.Font.GothamBold; b.TextSize = 12
         b.TextColor3 = on and Color3.fromRGB(120,230,150) or Color3.fromRGB(140,140,155)
         Instance.new("UICorner", b).CornerRadius = UDim.new(0,9)
@@ -321,7 +359,7 @@ local function buildPanel()
 
     local logF = Instance.new("ScrollingFrame", m)
     logF.Size = UDim2.new(1,-28,0,130); logF.Position = UDim2.fromOffset(14,268)
-    logF.BackgroundColor3 = Color3.fromRGB(9,7,14); logF.BorderSizePixel = 0
+    logF.BackgroundColor3 = Color3.fromRGB(9,6,12); logF.BorderSizePixel = 0
     logF.ScrollBarThickness = 4; logF.CanvasSize = UDim2.new()
     logF.AutomaticCanvasSize = Enum.AutomaticSize.Y
     Instance.new("UICorner", logF).CornerRadius = UDim.new(0,10)
